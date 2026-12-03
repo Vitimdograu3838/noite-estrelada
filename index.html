@@ -485,4 +485,1037 @@
         },
         {
           titulo: "Sua personalidade",
-          texto: "Seus momentos de drama, suas piad
+          texto: "Seus momentos de drama, suas piadas e seus momentos de felicidade, são uma dentre várias coisas que admiro em você, e que deixa você ainda mais linda, por dentro e por fora."
+        }
+      ],
+
+      // Carta final centralizada (aparece assim que a 6ª estrela fecha o coração)
+      cartaTitulo: "Feliz Aniversário",
+      cartaTexto: [
+        "Hoje é o dia especial em que a adolescente de 14 anos, fresca, não tão tímida quanto antes, vai avançar em mais um ano de vida. Assim como antes, não saberia que apenas uma simples amizade como a nossa, poderia escalar em algo tão grande. Uma amizade que já era forte, mas que ficaria grande o suficiente a ponto de fazer eu me apaixonar por você, a ponto de todos os meus sonhos serem focados em você, a ponto de todos os dias, sem exceções, esteja eu lá pensando em você.",
+        "Eu nunca imaginaria que pequenas coisas poderiam mudar completamente minha vida, como um simples jogo de banheiro que deu início a nossa amizade, ou uma simples foto de seu cabelo ter dado início a esse relacionamento incrível que a gente tá. E todos os dias eu agradeço por essas simples coisas terem acontecido, até porque sem elas eu não teria a coisa mais importante da minha vida, você.",
+        "Assim como no ano passado, seus gostos não mudaram, ainda gosta das músicas de idosos, ainda tem um humor horrível pra piada, e ainda continua bebendo café e tendo essa alma de velha, porém essa sua personalidade incrível é só uma dentre várias das coisas que faz eu amar você.",
+        "Cada foto dos seus olhos incríveis que você me manda, da Bonnie dormindo, ou até mesmo do bigode, consegue preencher completamente meu coração e meu dia de uma forma que você não tem a mínima noção, ou as vezes nem eu tenho noção pra ver o quão incrível você é. Cada áudio com aquela sua voz linda que você tem, cada call, ou cada boa noite no final do dia, faz com que eu tenha vontade de sair aqui da minha casa, pra me encontrar com você e te abraçar sem pensar em mais nada, e ficar apenas ali existindo com você.",
+        "O tanto que eu amo você, uma simples palavra de 'eu te amo' não conseguiria resumir, porque simplesmente amo tudo em você, desde seus olhos, cabelos, rosto, seus dedos pequenos, até suas risadas, seus momentos de carinho comigo, suas piadas, e eu espero do fundo do meu coração estar com você presencialmente, pra mim poder apreciar de perto todos esses pequenos detalhes que eu amo.",
+        "Espero que você tenha um ótimo dia, que continue sendo assim como antes essa garota incrível que você sempre foi, que continue sendo o amor da minha vida, e que continue estando presente na minha vida. Que nos próximos aniversários eu esteja lá, pra te beijar e te parabenizar presencialmente."
+      ],
+      assinatura: "Feliz aniversário meu amor"
+    };
+
+    /**
+     * =========================================================================
+     * SISTEMA DE ÁUDIO (MP3 COM FADE-IN + FALLBACK MELÓDICO SUAVE)
+     * =========================================================================
+     */
+    const AudioSystem = (() => {
+      const audioEl = document.getElementById('bgMusic');
+      let audioCtx = null;
+      let isMuted = false;
+      let usingFallback = false;
+      let fallbackTimer = null;
+      let noteStep = 0;
+
+      // Arpejo suave em Ré Maior (estilo caixa de música / ambiente acolhedor)
+      const gentleMelody = [
+        293.66, 369.99, 440.00, 554.37, 440.00, 369.99,
+        246.94, 369.99, 440.00, 493.88, 440.00, 369.99,
+        196.00, 293.66, 369.99, 440.00, 369.99, 293.66,
+        220.00, 329.63, 440.00, 554.37, 440.00, 329.63
+      ];
+
+      function ensureCtx() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) audioCtx = new Ctx();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+        } catch (err) {
+          // Ignora silenciosamente se o navegador bloquear AudioContext
+        }
+      }
+
+      function playFallbackNote() {
+        if (!audioCtx || isMuted || !usingFallback) return;
+        const now = audioCtx.currentTime;
+        const freq = gentleMelody[noteStep % gentleMelody.length];
+        noteStep++;
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.036, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.3);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 2.4);
+      }
+
+      function startFallback() {
+        if (usingFallback) return;
+        usingFallback = true;
+        ensureCtx();
+        playFallbackNote();
+        fallbackTimer = setInterval(playFallbackNote, 940);
+      }
+
+      function start() {
+        ensureCtx();
+        audioEl.src = CONFIG.musicaUrl;
+        audioEl.volume = 0;
+
+        audioEl.addEventListener('error', () => startFallback(), { once: true });
+
+        const playPromise = audioEl.play();
+        if (playPromise !== undefined) {
+          playPromise
+            .then(() => {
+              let vol = 0;
+              const fade = setInterval(() => {
+                vol = Math.min(0.55, vol + 0.03);
+                audioEl.volume = vol;
+                if (vol >= 0.55) clearInterval(fade);
+              }, 90);
+            })
+            .catch(() => startFallback());
+        }
+      }
+
+      function toggleMute() {
+        isMuted = !isMuted;
+        if (!usingFallback) {
+          audioEl.muted = isMuted;
+        }
+        document.getElementById('icon-sound-on').classList.toggle('hidden', isMuted);
+        document.getElementById('icon-sound-off').classList.toggle('hidden', !isMuted);
+      }
+
+      function playChime(index = 0) {
+        if (isMuted) return;
+        ensureCtx();
+        if (!audioCtx) return;
+
+        const notes = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+        const freq = notes[index % notes.length];
+        const now = audioCtx.currentTime;
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.055, now + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.95);
+      }
+
+      function playHeartCompleteChord() {
+        if (isMuted) return;
+        ensureCtx();
+        if (!audioCtx) return;
+
+        [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+          const now = audioCtx.currentTime + i * 0.07;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.05, now + 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.55);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 1.6);
+        });
+      }
+
+      return { start, toggleMute, playChime, playHeartCompleteChord };
+    })();
+
+    /**
+     * =========================================================================
+     * ENGINE DO CANVAS — "A NOITE ESTRELADA" (VAN GOGH 60FPS, ZERO ESTRELAS EXTRAS)
+     * Camada estática pré-renderizada em offscreen + pinceladas vivas nos redemoinhos
+     * =========================================================================
+     */
+    const canvas = document.getElementById('starry-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const offscreen = document.createElement('canvas');
+    const octx = offscreen.getContext('2d');
+
+    let W = window.innerWidth;
+    let H = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let time = 0;
+
+    let flowStrokes = [];      // Pinceladas curvas fluindo nos redemoinhos
+    let villageWindows = [];   // Janelinhas douradas cintilantes do vilarejo
+    let burstParticles = [];   // Partículas ao clicar nas 6 estrelas do coração
+    let vortices = [];         // Centros dos redemoinhos no céu
+
+    function getFlowAngle(x, y) {
+      let vx = 1.15;
+      let vy = Math.sin((x / W) * Math.PI * 2.4) * 0.42;
+
+      for (let i = 0; i < vortices.length; i++) {
+        const v = vortices[i];
+        const dx = x - v.x;
+        const dy = y - v.y;
+        const distSq = dx * dx + dy * dy + 1;
+        const radiusSq = v.r * v.r;
+        const influence = Math.exp(-distSq / (radiusSq * 1.45)) * v.strength;
+
+        const dist = Math.sqrt(distSq);
+        const tx = (-dy / dist) * v.dir;
+        const ty = (dx / dist) * v.dir;
+        vx += tx * influence * 3.1;
+        vy += ty * influence * 3.1;
+      }
+      return Math.atan2(vy, vx);
+    }
+
+    function drawOilStroke(targetCtx, x, y, len, width, angle, color, alpha) {
+      targetCtx.save();
+      targetCtx.translate(x, y);
+      targetCtx.rotate(angle);
+      targetCtx.globalAlpha = alpha;
+      targetCtx.strokeStyle = color;
+      targetCtx.lineWidth = width;
+      targetCtx.lineCap = 'round';
+      targetCtx.beginPath();
+      targetCtx.moveTo(-len * 0.5, 0);
+      targetCtx.quadraticCurveTo(0, -width * 0.35, len * 0.5, 0);
+      targetCtx.stroke();
+      targetCtx.restore();
+    }
+
+    /**
+     * Pré-renderiza o céu impasto, colinas, vilarejo e textura de tela em offscreen
+     * para manter 60fps fluídos no celular e desktop.
+     */
+    function renderStaticPainting() {
+      offscreen.width = W * dpr;
+      offscreen.height = H * dpr;
+      octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // 1. Gradiente profundo de céu noturno (Azul da Prússia -> Cobalto -> Ultramarino)
+      const skyGrad = octx.createLinearGradient(0, 0, 0, H * 0.86);
+      skyGrad.addColorStop(0, '#050d26');
+      skyGrad.addColorStop(0.32, '#0c1f52');
+      skyGrad.addColorStop(0.65, '#163875');
+      skyGrad.addColorStop(0.86, '#1f4b82');
+      skyGrad.addColorStop(1, '#10244d');
+      octx.fillStyle = skyGrad;
+      octx.fillRect(0, 0, W, H);
+
+      // 2. Pinceladas base estilo óleo (impasto) seguindo o campo vetorial dos redemoinhos
+      const basePalette = [
+        '#0a1a42', '#112a66', '#193d82', '#23539e',
+        '#2e6ab0', '#4888c4', '#63a8d1', '#14316e',
+        '#1d478a', '#7bc0cf'
+      ];
+      const baseCount = Math.min(Math.floor((W * H) / 700), 1200);
+      for (let i = 0; i < baseCount; i++) {
+        const x = Math.random() * W;
+        const y = Math.random() * H * 0.80;
+        const angle = getFlowAngle(x, y) + (Math.random() - 0.5) * 0.24;
+        const len = 16 + Math.random() * 28;
+        const width = 3 + Math.random() * 5.2;
+        const color = basePalette[Math.floor(Math.random() * basePalette.length)];
+        drawOilStroke(octx, x, y, len, width, angle, color, 0.34 + Math.random() * 0.26);
+      }
+
+      // 3. Nuances sutis de ocre-dourado e azul-celeste nas correntes de vento (sem estrelas)
+      for (let i = 0; i < 120; i++) {
+        const x = Math.random() * W;
+        const y = H * (0.62 + Math.random() * 0.16);
+        const angle = getFlowAngle(x, y) * 0.45;
+        const color = Math.random() > 0.78 ? '#d9a441' : '#7dd3fc';
+        const alpha = color === '#d9a441' ? 0.11 + Math.random() * 0.08 : 0.14 + Math.random() * 0.12;
+        drawOilStroke(octx, x, y, 22 + Math.random() * 28, 3.2 + Math.random() * 3.2, angle, color, alpha);
+      }
+
+      // 4. Colinas onduladas azuis e índigo com contornos iluminados pelo luar
+      drawStaticHills(octx);
+
+      // 5. Vilarejo aconchegante + torre pontiaguda da igreja
+      drawStaticVillage(octx);
+
+      // 6. Textura sutil de tela de pintura
+      octx.save();
+      octx.strokeStyle = 'rgba(255, 255, 255, 0.016)';
+      octx.lineWidth = 1;
+      for (let x = 0; x < W; x += 6) {
+        octx.beginPath();
+        octx.moveTo(x, 0);
+        octx.lineTo(x, H);
+        octx.stroke();
+      }
+      for (let y = 0; y < H; y += 6) {
+        octx.beginPath();
+        octx.moveTo(0, y);
+        octx.lineTo(W, y);
+        octx.stroke();
+      }
+      octx.restore();
+    }
+
+    function drawStaticHills(c) {
+      c.save();
+      // Colina distante
+      c.beginPath();
+      c.moveTo(0, H);
+      c.lineTo(0, H * 0.80);
+      c.bezierCurveTo(W * 0.18, H * 0.73, W * 0.36, H * 0.78, W * 0.54, H * 0.74);
+      c.bezierCurveTo(W * 0.72, H * 0.69, W * 0.86, H * 0.74, W, H * 0.71);
+      c.lineTo(W, H);
+      c.closePath();
+
+      const hill1Grad = c.createLinearGradient(0, H * 0.70, 0, H);
+      hill1Grad.addColorStop(0, '#16356b');
+      hill1Grad.addColorStop(0.5, '#0e234c');
+      hill1Grad.addColorStop(1, '#07122b');
+      c.fillStyle = hill1Grad;
+      c.fill();
+
+      // Contorno luminoso de luar na crista da colina distante
+      c.beginPath();
+      c.moveTo(0, H * 0.80);
+      c.bezierCurveTo(W * 0.18, H * 0.73, W * 0.36, H * 0.78, W * 0.54, H * 0.74);
+      c.bezierCurveTo(W * 0.72, H * 0.69, W * 0.86, H * 0.74, W, H * 0.71);
+      c.strokeStyle = 'rgba(147, 197, 253, 0.42)';
+      c.lineWidth = 2.8;
+      c.stroke();
+
+      // Colina mais próxima
+      c.beginPath();
+      c.moveTo(0, H);
+      c.lineTo(0, H * 0.86);
+      c.bezierCurveTo(W * 0.24, H * 0.80, W * 0.45, H * 0.87, W * 0.66, H * 0.82);
+      c.bezierCurveTo(W * 0.82, H * 0.78, W * 0.92, H * 0.83, W, H * 0.80);
+      c.lineTo(W, H);
+      c.closePath();
+      c.fillStyle = '#091633';
+      c.fill();
+
+      // Pinceladas nas colinas
+      for (let i = 0; i < 90; i++) {
+        const hx = Math.random() * W;
+        const hy = H * (0.76 + Math.random() * 0.20);
+        const col = Math.random() > 0.5 ? '#193970' : '#0c1d42';
+        drawOilStroke(c, hx, hy, 18 + Math.random() * 22, 3.2, -0.18 + Math.random() * 0.36, col, 0.42);
+      }
+      c.restore();
+    }
+
+    function drawStaticVillage(c) {
+      villageWindows = [];
+      const baseY = H * 0.92;
+      const villageStart = W * 0.28;
+      const villageEnd = W * 0.92;
+      const span = villageEnd - villageStart;
+
+      // 1. Torre pontiaguda da igreja no centro-direita do vilarejo
+      const churchX = villageStart + span * 0.45;
+      const churchW = Math.max(18, Math.min(28, W * 0.032));
+      const churchBaseY = baseY + 6;
+      const towerTopY = H * 0.69;
+
+      c.save();
+      c.fillStyle = '#0d1b3d';
+      c.fillRect(churchX - churchW * 1.1, churchBaseY - 28, churchW * 2.2, 34);
+      c.beginPath();
+      c.moveTo(churchX - churchW * 1.25, churchBaseY - 28);
+      c.lineTo(churchX, churchBaseY - 46);
+      c.lineTo(churchX + churchW * 1.25, churchBaseY - 28);
+      c.closePath();
+      c.fillStyle = '#182f63';
+      c.fill();
+
+      c.fillStyle = '#10214a';
+      c.fillRect(churchX - churchW * 0.36, churchBaseY - 68, churchW * 0.72, 46);
+
+      c.beginPath();
+      c.moveTo(churchX - churchW * 0.42, churchBaseY - 68);
+      c.lineTo(churchX, towerTopY);
+      c.lineTo(churchX + churchW * 0.42, churchBaseY - 68);
+      c.closePath();
+      c.fillStyle = '#142959';
+      c.fill();
+
+      c.strokeStyle = 'rgba(186, 230, 253, 0.36)';
+      c.lineWidth = 1.3;
+      c.stroke();
+
+      villageWindows.push({
+        x: churchX - 2.5,
+        y: churchBaseY - 20,
+        w: 5,
+        h: 9,
+        phase: Math.random() * Math.PI * 2
+      });
+
+      // 2. Casinhas com telhados inclinados ao redor da igreja
+      const houseCount = Math.max(9, Math.min(18, Math.floor(W / 62)));
+      for (let i = 0; i < houseCount; i++) {
+        const ratio = i / (houseCount - 1);
+        const hx = villageStart + ratio * span + (Math.random() - 0.5) * 14;
+        if (Math.abs(hx - churchX) < churchW * 1.1) continue;
+
+        const hw = 16 + Math.random() * 18;
+        const hh = 14 + Math.random() * 18;
+        const hy = baseY + (Math.random() - 0.35) * 18;
+
+        c.fillStyle = i % 2 === 0 ? '#0c1a3a' : '#12244d';
+        c.fillRect(hx - hw / 2, hy - hh, hw, hh + 24);
+
+        const roofH = 9 + Math.random() * 7;
+        c.beginPath();
+        c.moveTo(hx - hw / 2 - 3, hy - hh);
+        c.lineTo(hx, hy - hh - roofH);
+        c.lineTo(hx + hw / 2 + 3, hy - hh);
+        c.closePath();
+        c.fillStyle = i % 3 === 0 ? '#1b356b' : '#152954';
+        c.fill();
+
+        c.strokeStyle = 'rgba(147, 197, 253, 0.24)';
+        c.lineWidth = 1;
+        c.stroke();
+
+        const winCount = hw > 24 ? 2 : 1;
+        for (let w = 0; w < winCount; w++) {
+          const wx = winCount === 2 ? hx + (w === 0 ? -hw * 0.22 : hw * 0.14) : hx - 2;
+          const wy = hy - hh * 0.62;
+          villageWindows.push({
+            x: wx,
+            y: wy,
+            w: 4,
+            h: 5.5,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+
+      const groundGrad = c.createLinearGradient(0, H * 0.93, 0, H);
+      groundGrad.addColorStop(0, 'rgba(5, 11, 28, 0.35)');
+      groundGrad.addColorStop(1, '#04091a');
+      c.fillStyle = groundGrad;
+      c.fillRect(0, H * 0.93, W, H * 0.07);
+      c.restore();
+    }
+
+    function initAnimatedScene() {
+      // 3 redemoinhos icônicos de Van Gogh no céu
+      vortices = [
+        { x: W * 0.44, y: H * 0.36, r: Math.min(W, H) * 0.23, dir: 1, strength: 1.25 },
+        { x: W * 0.66, y: H * 0.42, r: Math.min(W, H) * 0.17, dir: -1, strength: 1.15 },
+        { x: W * 0.24, y: H * 0.28, r: Math.min(W, H) * 0.18, dir: 1, strength: 0.95 }
+      ];
+
+      renderStaticPainting();
+
+      // Pinceladas vivas animadas fluindo nos redemoinhos (azul profundo, cobalto e leve ocre)
+      const flowPalette = [
+        '#1e3a8a', '#1d4ed8', '#2563eb',
+        '#3b82f6', '#60a5fa', '#93c5fd', '#7dd3fc'
+      ];
+      flowStrokes = [];
+      const flowCount = Math.min(Math.floor((W * H) / 2100), 360);
+      for (let i = 0; i < flowCount; i++) {
+        const isOchre = Math.random() > 0.92;
+        flowStrokes.push({
+          x: Math.random() * W,
+          y: Math.random() * H * 0.74,
+          speed: 0.42 + Math.random() * 0.68,
+          len: 14 + Math.random() * 22,
+          width: 2.3 + Math.random() * 3.4,
+          color: isOchre ? '#d4a24c' : flowPalette[Math.floor(Math.random() * flowPalette.length)],
+          alpha: isOchre ? 0.16 + Math.random() * 0.12 : 0.28 + Math.random() * 0.32,
+          life: Math.random() * 140 + 60,
+          age: Math.random() * 140
+        });
+      }
+    }
+
+    function drawAnimatedFlowStrokes() {
+      for (let i = 0; i < flowStrokes.length; i++) {
+        const s = flowStrokes[i];
+        const angle = getFlowAngle(s.x, s.y);
+        s.x += Math.cos(angle) * s.speed;
+        s.y += Math.sin(angle) * s.speed;
+        s.age++;
+
+        if (s.age > s.life || s.x < -30 || s.x > W + 30 || s.y < -30 || s.y > H * 0.76) {
+          s.x = Math.random() * W;
+          s.y = Math.random() * H * 0.72;
+          s.age = 0;
+        }
+
+        const lifeRatio = s.age / s.life;
+        const fade = lifeRatio < 0.18 ? lifeRatio / 0.18 : lifeRatio > 0.82 ? (1 - lifeRatio) / 0.18 : 1;
+
+        drawOilStroke(ctx, s.x, s.y, s.len, s.width, angle, s.color, s.alpha * fade);
+      }
+    }
+
+    function drawCrescentMoon() {
+      // Lua crescente dourada no canto superior direito com aura pictórica sutil
+      const mx = W - Math.min(W * 0.11, 70);
+      const my = Math.min(H * 0.13, 84);
+      const mr = Math.min(W * 0.044, 22);
+
+      ctx.save();
+      const moonGlow = ctx.createRadialGradient(mx, my, mr * 0.4, mx, my, mr * 3.2);
+      moonGlow.addColorStop(0, 'rgba(254, 240, 138, 0.38)');
+      moonGlow.addColorStop(0.45, 'rgba(250, 204, 21, 0.13)');
+      moonGlow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = moonGlow;
+      ctx.beginPath();
+      ctx.arc(mx, my, mr * 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      const ringColors = [
+        'rgba(254, 249, 195, 0.46)',
+        'rgba(253, 224, 71, 0.30)',
+        'rgba(250, 204, 21, 0.18)'
+      ];
+      ctx.translate(mx, my);
+      for (let i = 0; i < 3; i++) {
+        ctx.save();
+        ctx.rotate(time * (i % 2 === 0 ? 0.09 : -0.07) + i);
+        ctx.beginPath();
+        ctx.arc(0, 0, mr + 8 + i * 9, 0, Math.PI * 2);
+        ctx.strokeStyle = ringColors[i];
+        ctx.lineWidth = 2.8 - i * 0.5;
+        ctx.lineCap = 'round';
+        ctx.setLineDash([12, 9, 7, 9]);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.setLineDash([]);
+
+      // Disco lunar crescente
+      ctx.beginPath();
+      ctx.arc(0, 0, mr, 0, Math.PI * 2);
+      ctx.fillStyle = '#fde047';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(-mr * 0.4, -mr * 0.12, mr * 0.84, 0, Math.PI * 2);
+      ctx.fillStyle = '#0c1f52';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawVillageWindows() {
+      for (let i = 0; i < villageWindows.length; i++) {
+        const win = villageWindows[i];
+        const flicker = 0.72 + 0.28 * Math.sin(time * 2.6 + win.phase);
+        ctx.fillStyle = `rgba(253, 224, 71, ${flicker})`;
+        ctx.fillRect(win.x, win.y, win.w, win.h);
+
+        ctx.fillStyle = `rgba(250, 204, 21, ${flicker * 0.22})`;
+        ctx.beginPath();
+        ctx.arc(win.x + win.w / 2, win.y + win.h / 2, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawSwayingCypress() {
+      const sway = Math.sin(time * 0.85) * 4.5;
+      const baseX = Math.max(W * 0.09, 38);
+      const topY = H * 0.28;
+      const treeH = H - topY;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(baseX - 36, H + 4);
+      ctx.bezierCurveTo(
+        baseX - 46, H - treeH * 0.28,
+        baseX - 22 + sway * 0.4, H - treeH * 0.58,
+        baseX - 10 + sway * 0.75, topY + treeH * 0.16
+      );
+      ctx.quadraticCurveTo(baseX - 2 + sway, topY, baseX + 5 + sway, topY + 14);
+      ctx.bezierCurveTo(
+        baseX + 20 + sway * 0.6, H - treeH * 0.65,
+        baseX + 36 + sway * 0.3, H - treeH * 0.35,
+        baseX + 32, H + 4
+      );
+      ctx.closePath();
+
+      const cypGrad = ctx.createLinearGradient(baseX - 38, topY, baseX + 28, H);
+      cypGrad.addColorStop(0, '#07131c');
+      cypGrad.addColorStop(0.5, '#0a1c21');
+      cypGrad.addColorStop(1, '#030812');
+      ctx.fillStyle = cypGrad;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(baseX - 26, H - treeH * 0.22);
+      ctx.quadraticCurveTo(baseX - 44 + sway * 0.5, H - treeH * 0.46, baseX - 22 + sway * 0.8, H - treeH * 0.64);
+      ctx.quadraticCurveTo(baseX - 15 + sway * 0.5, H - treeH * 0.44, baseX - 13, H - treeH * 0.2);
+      ctx.closePath();
+      ctx.fillStyle = '#06111a';
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.15)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(baseX + 5 + sway, topY + 14);
+      ctx.bezierCurveTo(
+        baseX + 18 + sway * 0.6, H - treeH * 0.65,
+        baseX + 32 + sway * 0.3, H - treeH * 0.35,
+        baseX + 30, H
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function spawnBurst(x, y, count = 20) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 2.5 + 0.6;
+        burstParticles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: Math.random() * 2.1 + 0.7,
+          alpha: 1,
+          decay: Math.random() * 0.022 + 0.014,
+          color: Math.random() > 0.35 ? '253, 224, 71' : '255, 255, 255'
+        });
+      }
+    }
+
+    function drawBurstParticles() {
+      for (let i = burstParticles.length - 1; i >= 0; i--) {
+        const p = burstParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        p.alpha -= p.decay;
+        if (p.alpha <= 0) {
+          burstParticles.splice(i, 1);
+          continue;
+        }
+        ctx.fillStyle = `rgba(${p.color}, ${p.alpha})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function resizeCanvas() {
+      W = window.innerWidth;
+      H = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      initAnimatedScene();
+    }
+
+    function animate() {
+      time += 0.016;
+
+      // 1. Pintura base pré-renderizada
+      ctx.drawImage(offscreen, 0, 0, W, H);
+
+      // 2. Pinceladas vivas nos redemoinhos do céu (ZERO estrelas de fundo)
+      drawAnimatedFlowStrokes();
+
+      // 3. Lua crescente no canto superior direito
+      drawCrescentMoon();
+
+      // 4. Janelinhas cintilantes do vilarejo
+      drawVillageWindows();
+
+      // 5. Cipreste em primeiro plano balançando suavemente
+      drawSwayingCypress();
+
+      // 6. Partículas de clique nas 6 estrelas do coração
+      drawBurstParticles();
+
+      requestAnimationFrame(animate);
+    }
+
+    /**
+     * =========================================================================
+     * CONSTELAÇÃO DE CORAÇÃO GRANDE (6 ESTRELAS + ARCOS PARAMÉTRICOS SUAVES)
+     * =========================================================================
+     */
+    function heartPoint(rad) {
+      const hx = 16 * Math.pow(Math.sin(rad), 3);
+      const hy = -(13 * Math.cos(rad) - 5 * Math.cos(2 * rad) - 2 * Math.cos(3 * rad) - Math.cos(4 * rad));
+      const scale = 8.45;
+      return {
+        x: 150 + hx * scale,
+        y: 122 + hy * scale
+      };
+    }
+
+    function buildHeartArcPath(tStart, tEnd, steps = 24) {
+      let d = '';
+      for (let i = 0; i <= steps; i++) {
+        const rad = tStart + ((tEnd - tStart) * i) / steps;
+        const pt = heartPoint(rad);
+        d += i === 0 ? `M ${pt.x.toFixed(2)} ${pt.y.toFixed(2)}` : ` L ${pt.x.toFixed(2)} ${pt.y.toFixed(2)}`;
+      }
+      return d;
+    }
+
+    // 6 posições simétricas formando um coração gracioso
+    const STAR_ANGLES = [
+      0,
+      Math.PI / 3,
+      (2 * Math.PI) / 3,
+      Math.PI,
+      (4 * Math.PI) / 3,
+      (5 * Math.PI) / 3
+    ];
+    const HEART_STARS = STAR_ANGLES.map((rad) => heartPoint(rad));
+
+    let litCount = 0;
+    let isHeartCompleted = false;
+    let pendingFinalCompletion = false;
+
+    const heartSvg = document.getElementById('heart-svg');
+    const arcsGlowLayer = document.getElementById('arcs-glow-layer');
+    const arcsCoreLayer = document.getElementById('arcs-core-layer');
+    const starsLayer = document.getElementById('stars-layer');
+    const progressBadge = document.getElementById('progress-badge');
+    const constellationTip = document.getElementById('constellation-tip');
+    const heartFillAura = document.getElementById('heart-fill-aura');
+    const heartGuidePath = document.getElementById('heart-guide-path');
+    const reopenLetterWrap = document.getElementById('reopen-letter-wrap');
+
+    const starModal = document.getElementById('star-modal');
+    const starModalStep = document.getElementById('star-modal-step');
+    const starModalTitle = document.getElementById('star-modal-title');
+    const starModalText = document.getElementById('star-modal-text');
+    const btnCloseStarModal = document.getElementById('btn-close-star-modal');
+
+    const letterModal = document.getElementById('letter-modal');
+
+    function starSparklePath(cx, cy, outerR, innerR) {
+      let d = '';
+      for (let i = 0; i < 8; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const a = (i * Math.PI) / 4;
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        d += i === 0 ? `M ${px} ${py}` : ` L ${px} ${py}`;
+      }
+      return d + ' Z';
+    }
+
+    function buildHeartConstellation() {
+      const svgNS = 'http://www.w3.org/2000/svg';
+      arcsGlowLayer.innerHTML = '';
+      arcsCoreLayer.innerHTML = '';
+      starsLayer.innerHTML = '';
+
+      const fullHeartPath = buildHeartArcPath(0, Math.PI * 2, 96) + ' Z';
+      heartGuidePath.setAttribute('d', fullHeartPath);
+      heartFillAura.setAttribute('d', fullHeartPath);
+
+      for (let i = 0; i < HEART_STARS.length; i++) {
+        const tStart = STAR_ANGLES[i];
+        const tEnd = i === HEART_STARS.length - 1 ? Math.PI * 2 : STAR_ANGLES[i + 1];
+        const arcD = buildHeartArcPath(tStart, tEnd, 24);
+
+        const glowArc = document.createElementNS(svgNS, 'path');
+        glowArc.setAttribute('id', `arc-glow-${i}`);
+        glowArc.setAttribute('d', arcD);
+        glowArc.setAttribute('fill', 'none');
+        glowArc.setAttribute('stroke', '#facc15');
+        glowArc.setAttribute('stroke-width', '4.6');
+        glowArc.setAttribute('opacity', '0');
+        glowArc.classList.add('constellation-arc');
+        arcsGlowLayer.appendChild(glowArc);
+
+        const coreArc = document.createElementNS(svgNS, 'path');
+        coreArc.setAttribute('id', `arc-core-${i}`);
+        coreArc.setAttribute('d', arcD);
+        coreArc.setAttribute('fill', 'none');
+        coreArc.setAttribute('stroke', '#fefce8');
+        coreArc.setAttribute('stroke-width', '1.8');
+        coreArc.setAttribute('opacity', '0');
+        coreArc.classList.add('constellation-arc');
+        arcsCoreLayer.appendChild(coreArc);
+
+        const len = coreArc.getTotalLength();
+        glowArc.setAttribute('stroke-dasharray', len);
+        glowArc.setAttribute('stroke-dashoffset', len);
+        coreArc.setAttribute('stroke-dasharray', len);
+        coreArc.setAttribute('stroke-dashoffset', len);
+      }
+
+      HEART_STARS.forEach((pt, idx) => {
+        const g = document.createElementNS(svgNS, 'g');
+        g.setAttribute('id', `star-node-${idx}`);
+        g.setAttribute('class', 'cursor-pointer');
+        g.setAttribute('role', 'button');
+        g.setAttribute('tabindex', '0');
+        g.setAttribute('aria-label', `Estrela ${idx + 1} de 6`);
+
+        const pulseRing = document.createElementNS(svgNS, 'circle');
+        pulseRing.setAttribute('id', `star-ring-${idx}`);
+        pulseRing.setAttribute('cx', pt.x);
+        pulseRing.setAttribute('cy', pt.y);
+        pulseRing.setAttribute('r', '15');
+        pulseRing.setAttribute('fill', 'none');
+        pulseRing.setAttribute('stroke', '#fde047');
+        pulseRing.setAttribute('stroke-width', '1.8');
+        pulseRing.setAttribute('opacity', idx === 0 ? '0.95' : '0');
+        if (idx === 0) pulseRing.classList.add('next-star-ring');
+        g.appendChild(pulseRing);
+
+        const halo = document.createElementNS(svgNS, 'circle');
+        halo.setAttribute('id', `star-halo-${idx}`);
+        halo.setAttribute('cx', pt.x);
+        halo.setAttribute('cy', pt.y);
+        halo.setAttribute('r', '19');
+        halo.setAttribute('fill', 'url(#star-halo-grad)');
+        halo.setAttribute('opacity', idx === 0 ? '0.95' : '0.3');
+        g.appendChild(halo);
+
+        const shape = document.createElementNS(svgNS, 'path');
+        shape.setAttribute('id', `star-shape-${idx}`);
+        shape.setAttribute('d', starSparklePath(pt.x, pt.y, idx === 0 ? 13 : 9, idx === 0 ? 3.8 : 2.8));
+        shape.setAttribute('fill', idx === 0 ? '#fef9c3' : 'rgba(248, 250, 252, 0.85)');
+        shape.setAttribute('filter', 'url(#star-glow)');
+        g.appendChild(shape);
+
+        // Área de toque invisível generosa para celular
+        const hit = document.createElementNS(svgNS, 'circle');
+        hit.setAttribute('cx', pt.x);
+        hit.setAttribute('cy', pt.y);
+        hit.setAttribute('r', '28');
+        hit.setAttribute('fill', 'transparent');
+        g.appendChild(hit);
+
+        g.addEventListener('click', (e) => onStarTap(idx, e));
+        g.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onStarTap(idx, e);
+          }
+        });
+
+        starsLayer.appendChild(g);
+      });
+    }
+
+    function revealArc(arcIdx) {
+      const glowArc = document.getElementById(`arc-glow-${arcIdx}`);
+      const coreArc = document.getElementById(`arc-core-${arcIdx}`);
+      if (!glowArc || !coreArc) return;
+
+      glowArc.setAttribute('opacity', '0.82');
+      glowArc.setAttribute('stroke-dashoffset', '0');
+      coreArc.setAttribute('opacity', '0.98');
+      coreArc.setAttribute('stroke-dashoffset', '0');
+    }
+
+    function openStarModal(idx) {
+      const data = CONFIG.estrelas[idx] || { titulo: `Estrela ${idx + 1}`, texto: '' };
+      starModalStep.textContent = `Estrela ${idx + 1} de ${HEART_STARS.length}`;
+      starModalTitle.textContent = data.titulo;
+      starModalText.textContent = data.texto;
+      btnCloseStarModal.textContent = idx === HEART_STARS.length - 1 && !isHeartCompleted ? 'Fechar coração ✦' : 'Continuar';
+      starModal.classList.remove('modal-closed');
+    }
+
+    function closeStarModal() {
+      if (starModal.classList.contains('modal-closed')) return;
+      starModal.classList.add('modal-closed');
+
+      if (pendingFinalCompletion) {
+        pendingFinalCompletion = false;
+        isHeartCompleted = true;
+
+        revealArc(HEART_STARS.length - 1);
+        AudioSystem.playHeartCompleteChord();
+
+        heartSvg.classList.add('heart-radiant');
+        heartFillAura.setAttribute('opacity', '1');
+        constellationTip.textContent = 'Coração completo ✨ Toque em qualquer estrela quando quiser';
+        spawnBurst(W / 2, H * 0.36, 34);
+
+        setTimeout(() => {
+          openLetterModal();
+          reopenLetterWrap.classList.remove('layer-hidden');
+        }, 450);
+      }
+    }
+
+    function onStarTap(idx, event) {
+      if (idx < litCount) {
+        AudioSystem.playChime(idx);
+        openStarModal(idx);
+        return;
+      }
+
+      if (idx !== litCount) return;
+
+      const pt = HEART_STARS[idx];
+      const shape = document.getElementById(`star-shape-${idx}`);
+      const halo = document.getElementById(`star-halo-${idx}`);
+      const ring = document.getElementById(`star-ring-${idx}`);
+
+      shape.setAttribute('d', starSparklePath(pt.x, pt.y, 13.5, 4));
+      shape.setAttribute('fill', '#ffffff');
+      halo.setAttribute('opacity', '0.95');
+      ring.classList.remove('next-star-ring');
+      ring.setAttribute('opacity', '0');
+
+      if (event && event.clientX) {
+        spawnBurst(event.clientX, event.clientY, 20);
+      } else {
+        spawnBurst(W / 2, H * 0.36, 18);
+      }
+
+      if (idx > 0) {
+        revealArc(idx - 1);
+      }
+
+      litCount++;
+      progressBadge.textContent = `${litCount} / ${HEART_STARS.length} estrelas`;
+      AudioSystem.playChime(idx);
+
+      if (litCount < HEART_STARS.length) {
+        const nextPt = HEART_STARS[litCount];
+        const nextShape = document.getElementById(`star-shape-${litCount}`);
+        const nextHalo = document.getElementById(`star-halo-${litCount}`);
+        const nextRing = document.getElementById(`star-ring-${litCount}`);
+
+        nextShape.setAttribute('d', starSparklePath(nextPt.x, nextPt.y, 13, 3.8));
+        nextShape.setAttribute('fill', '#fef9c3');
+        nextHalo.setAttribute('opacity', '0.95');
+        nextRing.setAttribute('opacity', '0.95');
+        nextRing.classList.add('next-star-ring');
+      } else {
+        pendingFinalCompletion = true;
+      }
+
+      openStarModal(idx);
+    }
+
+    function openLetterModal() {
+      letterModal.classList.remove('modal-closed');
+    }
+
+    function closeLetterModal() {
+      letterModal.classList.add('modal-closed');
+    }
+
+    /**
+     * =========================================================================
+     * HIDRATAÇÃO DE TEXTOS E CRONÔMETRO AO VIVO
+     * =========================================================================
+     */
+    function hydrateContent() {
+      document.title = `Feliz Aniversário, ${CONFIG.nome} ✨`;
+      document.getElementById('intro-title').textContent = 'Uma noite especial para você';
+      document.getElementById('letter-modal-title').textContent = CONFIG.cartaTitulo;
+      document.getElementById('letter-signature').textContent = CONFIG.assinatura;
+      document.getElementById('counter-label').textContent = CONFIG.labelContador;
+
+      const bodyEl = document.getElementById('letter-body');
+      bodyEl.innerHTML = CONFIG.cartaTexto.map((p) => `<p>${p}</p>`).join('');
+    }
+
+    function updateCounter() {
+      const ref = new Date(CONFIG.dataReferencia);
+      const now = new Date();
+      const diff = Math.max(0, now - ref);
+
+      const totalSec = Math.floor(diff / 1000);
+      const days = Math.floor(totalSec / 86400);
+      const hours = Math.floor((totalSec % 86400) / 3600);
+      const minutes = Math.floor((totalSec % 3600) / 60);
+      const seconds = totalSec % 60;
+
+      document.getElementById('cnt-days').textContent = days.toLocaleString('pt-BR');
+      document.getElementById('cnt-hours').textContent = String(hours).padStart(2, '0');
+      document.getElementById('cnt-minutes').textContent = String(minutes).padStart(2, '0');
+      document.getElementById('cnt-seconds').textContent = String(seconds).padStart(2, '0');
+    }
+
+    /**
+     * =========================================================================
+     * EVENTOS E INICIALIZAÇÃO
+     * =========================================================================
+     */
+    const screenIntro = document.getElementById('screen-intro');
+    const screenConstellation = document.getElementById('screen-constellation');
+    const topHud = document.getElementById('top-hud');
+
+    document.getElementById('btn-light-sky').addEventListener('click', () => {
+      AudioSystem.start();
+      spawnBurst(W / 2, H / 2, 30);
+
+      screenIntro.classList.add('layer-hidden');
+      setTimeout(() => {
+        screenIntro.style.display = 'none';
+        topHud.classList.remove('layer-hidden');
+        screenConstellation.classList.remove('layer-hidden');
+      }, 320);
+    });
+
+    document.getElementById('audio-toggle-btn').addEventListener('click', () => {
+      AudioSystem.toggleMute();
+    });
+
+    btnCloseStarModal.addEventListener('click', closeStarModal);
+    starModal.addEventListener('click', (e) => {
+      if (e.target === starModal) closeStarModal();
+    });
+
+    document.getElementById('btn-close-letter-modal').addEventListener('click', closeLetterModal);
+    letterModal.addEventListener('click', (e) => {
+      if (e.target === letterModal) closeLetterModal();
+    });
+
+    document.getElementById('btn-reopen-letter').addEventListener('click', openLetterModal);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (!starModal.classList.contains('modal-closed')) closeStarModal();
+        else if (!letterModal.classList.contains('modal-closed')) closeLetterModal();
+      }
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    window.onload = () => {
+      hydrateContent();
+      buildHeartConstellation();
+      resizeCanvas();
+      updateCounter();
+      setInterval(updateCounter, 1000);
+      animate();
+    };
+  </script>
+</body>
+</html>
