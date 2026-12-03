@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>A Noite Estrelada — Feliz Aniversário ✨</title>
+
+  <!-- Fontes elegantes para títulos e leitura -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Playfair Display"', '"Cormorant Garamond"', 'Georgia', 'serif'],
+            serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            midnight: {
+              950: '#040a1c',
+              900: '#081330',
+              800: '#102352',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Viewport travada em tela cheia — sem rolagem na página */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #040a1c;
+      color: #f8fafc;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    /* Canvas da pintura em tela cheia */
+    #starry-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 0;
+      display: block;
+    }
+
+    /* Cartão noturno sólido semi-transparente (sem backdrop-filter para 0 lag) */
+    .night-card {
+      background-color: rgba(8, 15, 35, 0.94);
+      border: 1px solid rgba(250, 204, 21, 0.36);
+      box-shadow: 0 18px 44px rgba(2, 6, 20, 0.72);
+    }
+
+    /* Botão dourado luminoso */
+    .btn-gold {
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.28), rgba(217, 119, 6, 0.16));
+      border: 1px solid rgba(253, 224, 71, 0.68);
+      box-shadow: 0 0 22px rgba(250, 204, 21, 0.22);
+      transition: transform 80ms ease, background 120ms ease, box-shadow 120ms ease;
+    }
+    .btn-gold:hover {
+      background: linear-gradient(135deg, rgba(250, 204, 21, 0.4), rgba(217, 119, 6, 0.24));
+      box-shadow: 0 0 30px rgba(250, 204, 21, 0.4);
+    }
+    .btn-gold:active {
+      transform: scale(0.96);
+    }
+
+    .text-gold-glow {
+      text-shadow: 0 0 18px rgba(250, 204, 21, 0.4), 0 0 6px rgba(254, 240, 138, 0.25);
+    }
+
+    /* Pulso suave no botão inicial */
+    @keyframes softPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 20px rgba(250, 204, 21, 0.22); }
+      50% { transform: scale(1.035); box-shadow: 0 0 34px rgba(250, 204, 21, 0.45); }
+    }
+    .animate-soft-pulse {
+      animation: softPulse 2.8s ease-in-out infinite;
+    }
+
+    /* Anel pulsante na próxima estrela a ser clicada */
+    @keyframes ringExpand {
+      0% { transform: scale(0.72); opacity: 0.95; }
+      78% { transform: scale(2.15); opacity: 0; }
+      100% { transform: scale(2.15); opacity: 0; }
+    }
+    .next-star-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: ringExpand 1.85s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    /* Brilho radiante quando o coração é finalizado */
+    @keyframes heartAuraPulse {
+      0%, 100% { filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.6)); }
+      50% { filter: drop-shadow(0 0 24px rgba(254, 240, 138, 0.95)); }
+    }
+    .heart-radiant {
+      animation: heartAuraPulse 2.8s ease-in-out infinite;
+    }
+
+    /* Traço animado dos arcos da constelação */
+    .constellation-arc {
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke-dashoffset 400ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+    }
+
+    /* Transição suave das camadas principais */
+    .layer-fade {
+      transition: opacity 340ms ease, transform 340ms ease;
+    }
+    .layer-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.98);
+    }
+
+    /* MODAIS ULTRA-RÁPIDOS (80ms, ZERO backdrop-filter animado) */
+    .modal-backdrop {
+      background-color: rgba(3, 8, 22, 0.72);
+      transition: opacity 80ms ease;
+      will-change: opacity;
+    }
+    .modal-card {
+      transition: opacity 80ms ease, transform 80ms ease;
+      will-change: opacity, transform;
+    }
+    .modal-closed {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .modal-closed .modal-card {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+
+    /* Rolagem interna discreta apenas dentro da carta em telas muito pequenas */
+    .letter-scroll {
+      user-select: text;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(250, 204, 21, 0.32) transparent;
+    }
+    .letter-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .letter-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .letter-scroll::-webkit-scrollbar-thumb {
+      background: rgba(250, 204, 21, 0.32);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="selection:bg-amber-300/30 selection:text-amber-100">
+
+  <!-- Áudio de fundo (salve o MP3 dos Beatles na mesma pasta como "musica.mp3") -->
+  <audio id="bgMusic" preload="auto" loop></audio>
+
+  <!-- Canvas de Fundo: A Noite Estrelada de Van Gogh Animada (SEM estrelas extras) -->
+  <canvas id="starry-canvas"></canvas>
+
+  <!-- ===================================================================== -->
+  <!-- TELA 1: ABERTURA ATMOSFÉRICA (DESTRAVA O ÁUDIO E ACENDE O CÉU)        -->
+  <!-- ===================================================================== -->
+  <section
+    id="screen-intro"
+    class="layer-fade fixed inset-0 z-30 flex flex-col items-center justify-center px-6 text-center bg-[#03081a]/75"
+  >
+    <div class="max-w-md w-full space-y-6">
+      <p class="text-xs uppercase tracking-[0.32em] text-amber-300/85 font-medium">
+        ✦ Uma noite especial ✦
+      </p>
+
+      <h1 id="intro-title" class="font-display text-3xl sm:text-5xl font-semibold text-amber-50 text-gold-glow leading-tight">
+        Uma noite especial para você
+      </h1>
+
+      <p class="text-slate-200/85 text-sm sm:text-base font-light leading-relaxed">
+        Preparei um pedacinho do céu só para você. Coloque o som se puder e toque abaixo para começar.
+      </p>
+
+      <div class="pt-2">
+        <button
+          id="btn-light-sky"
+          class="btn-gold animate-soft-pulse px-8 py-3.5 rounded-full text-sm sm:text-base text-amber-50 font-medium tracking-wide cursor-pointer inline-flex items-center gap-2.5"
+        >
+          <span>✦</span>
+          <span>Acender o céu</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- HUD SUPERIOR DISCRETO (CONTADOR DE ESTRELAS + BOTÃO DE SOM)           -->
+  <!-- ===================================================================== -->
+  <header
+    id="top-hud"
+    class="layer-fade layer-hidden fixed top-0 inset-x-0 z-30 flex items-center justify-between px-4 sm:px-6 pt-[max(1rem,env(safe-area-inset-top))] pointer-events-none"
+  >
+    <div
+      id="progress-badge"
+      class="px-3.5 py-1.5 rounded-full bg-[#060f28]/80 border border-amber-300/30 text-xs sm:text-sm text-amber-100/95 tracking-wide pointer-events-auto"
+    >
+      0 / 6 estrelas
+    </div>
+
+    <button
+      id="audio-toggle-btn"
+      type="button"
+      aria-label="Ativar ou silenciar música"
+      class="w-10 h-10 rounded-full bg-[#060f28]/80 border border-amber-300/30 text-amber-200 hover:bg-amber-300/15 transition-colors flex items-center justify-center cursor-pointer pointer-events-auto"
+    >
+      <!-- Ícone Som Ligado -->
+      <svg id="icon-sound-on" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M18.36 5.64a9 9 0 010 12.72" />
+      </svg>
+      <!-- Ícone Som Mudo -->
+      <svg id="icon-sound-off" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z" />
+        <path stroke-linecap="round" stroke-linejoin="round" d="M22 9l-6 6M16 9l6 6" />
+      </svg>
+    </button>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- TELA 2: CONSTELAÇÃO DE CORAÇÃO GRANDE E DESTACADA (6 ESTRELAS)        -->
+  <!-- ===================================================================== -->
+  <main
+    id="screen-constellation"
+    class="layer-fade layer-hidden fixed inset-0 z-20 flex flex-col items-center justify-start pt-[9dvh] sm:pt-[8dvh] px-3 pointer-events-none"
+  >
+    <!-- Dica sutil acima do coração -->
+    <p
+      id="constellation-tip"
+      class="text-xs sm:text-sm text-amber-100/95 tracking-wide mb-1.5 text-center drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]"
+    >
+      Toque na estrela brilhante para acender o coração
+    </p>
+
+    <!-- SVG Grande do Coração Paramétrico (bem destacado no céu acima das colinas) -->
+    <div class="w-[86vw] max-w-[440px] sm:w-auto sm:h-[60dvh] sm:max-h-[540px] sm:max-w-[88vw] aspect-[300/270] relative flex items-center justify-center pointer-events-auto">
+      <svg
+        id="heart-svg"
+        viewBox="0 0 300 270"
+        class="w-full h-full overflow-visible transition-all duration-500"
+        role="img"
+        aria-label="Constelação interativa em formato de coração com 6 estrelas"
+      >
+        <defs>
+          <!-- Brilho dourado das estrelas -->
+          <filter id="star-glow" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="3.8" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+
+          <!-- Brilho amplo para os arcos do coração -->
+          <filter id="arc-aura" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="4.4" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+
+          <!-- Halo radial luminoso da estrela -->
+          <radialGradient id="star-halo-grad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+            <stop offset="38%" stop-color="#fef08a" stop-opacity="0.52" />
+            <stop offset="100%" stop-color="#facc15" stop-opacity="0" />
+          </radialGradient>
+
+          <!-- Brilho interno suave quando o coração completa -->
+          <radialGradient id="heart-inner-glow" cx="50%" cy="48%" r="50%">
+            <stop offset="0%" stop-color="#fef08a" stop-opacity="0.22" />
+            <stop offset="65%" stop-color="#facc15" stop-opacity="0.06" />
+            <stop offset="100%" stop-color="#facc15" stop-opacity="0" />
+          </radialGradient>
+        </defs>
+
+        <!-- Aura interna preenchida ao completar -->
+        <path id="heart-fill-aura" d="" fill="url(#heart-inner-glow)" opacity="0" class="transition-opacity duration-500" />
+
+        <!-- Guia sutil pontilhada da curva paramétrica -->
+        <path id="heart-guide-path" d="" fill="none" stroke="rgba(253, 224, 71, 0.16)" stroke-width="1.25" stroke-dasharray="2.5 5.5" />
+
+        <!-- Camada 1 dos arcos: brilho dourado difuso -->
+        <g id="arcs-glow-layer" filter="url(#arc-aura)"></g>
+        <!-- Camada 2 dos arcos: núcleo fino branco-dourado -->
+        <g id="arcs-core-layer"></g>
+        <!-- Camada das 6 estrelas clicáveis -->
+        <g id="stars-layer"></g>
+      </svg>
+    </div>
+
+    <!-- Botão discreto no rodapé para reabrir a carta após concluir -->
+    <div id="reopen-letter-wrap" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 layer-fade layer-hidden pointer-events-auto">
+      <button
+        id="btn-reopen-letter"
+        class="btn-gold px-5 py-2.5 rounded-full text-xs sm:text-sm text-amber-100 font-medium tracking-wide inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+      >
+        <span>✦</span>
+        <span>Ler carta novamente</span>
+      </button>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: POP-UP DA ESTRELA (FECHAMENTO INSTANTÂNEO EM 80ms)           -->
+  <!-- ===================================================================== -->
+  <div
+    id="star-modal"
+    class="modal-backdrop modal-closed fixed inset-0 z-40 flex items-center justify-center px-5"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="star-modal-title"
+  >
+    <div class="modal-card night-card rounded-3xl p-6 sm:p-8 max-w-md w-full text-center relative">
+      <div class="mx-auto mb-3 w-11 h-11 rounded-full bg-amber-300/15 border border-amber-300/35 flex items-center justify-center text-amber-300 text-lg">
+        ✦
+      </div>
+
+      <p id="star-modal-step" class="text-[11px] uppercase tracking-[0.25em] text-amber-300/85 font-medium mb-1">
+        Estrela 1 de 6
+      </p>
+
+      <h2 id="star-modal-title" class="font-display text-xl sm:text-2xl text-amber-50 font-semibold mb-3.5 text-gold-glow">
+        Título da Estrela
+      </h2>
+
+      <p id="star-modal-text" class="text-slate-100/95 text-sm sm:text-base leading-relaxed font-light mb-6">
+        Mensagem da estrela.
+      </p>
+
+      <button
+        id="btn-close-star-modal"
+        class="btn-gold px-7 py-3 rounded-full text-sm sm:text-base text-amber-50 font-medium tracking-wide cursor-pointer"
+      >
+        Continuar
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: CARTA FINAL + CRONÔMETRO AO VIVO (CENTRALIZADO NO MEIO)      -->
+  <!-- ===================================================================== -->
+  <div
+    id="letter-modal"
+    class="modal-backdrop modal-closed fixed inset-0 z-50 flex items-center justify-center px-4 sm:px-6"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="letter-modal-title"
+  >
+    <div class="modal-card night-card rounded-3xl max-w-lg w-full max-h-[84dvh] flex flex-col overflow-hidden relative">
+      <div class="letter-scroll overflow-y-auto px-6 py-7 sm:px-9 sm:py-8 space-y-5">
+        <!-- Cabeçalho -->
+        <div class="text-center space-y-1.5">
+          <p class="text-[11px] uppercase tracking-[0.28em] text-amber-300/85 font-medium">
+            ✦ Para você ✦
+          </p>
+          <h2 id="letter-modal-title" class="font-display text-2xl sm:text-3xl font-semibold text-amber-50 text-gold-glow leading-snug">
+            Feliz Aniversário
+          </h2>
+        </div>
+
+        <!-- Corpo da Carta -->
+        <div id="letter-body" class="text-slate-100/95 text-sm sm:text-base leading-relaxed space-y-3.5 font-light text-left sm:text-justify">
+          <!-- Preenchido via CONFIG -->
+        </div>
+
+        <!-- Assinatura -->
+        <div class="text-right pt-1">
+          <p id="letter-signature" class="font-serif italic text-xl sm:text-2xl text-amber-200/95">
+            <!-- Preenchido via CONFIG -->
+          </p>
+        </div>
+
+        <!-- Divisor sutil -->
+        <div class="h-px w-full bg-gradient-to-r from-transparent via-amber-300/35 to-transparent"></div>
+
+        <!-- Cronômetro do Tempo ao Vivo -->
+        <div class="text-center space-y-3">
+          <p id="counter-label" class="text-[11px] sm:text-xs uppercase tracking-[0.22em] text-amber-200/85 font-medium">
+            Tempo que ilumina meus dias
+          </p>
+
+          <div class="grid grid-cols-4 gap-2 sm:gap-3">
+            <div class="bg-[#040a1c]/85 border border-amber-300/25 rounded-2xl py-2.5 px-1">
+              <div id="cnt-days" class="font-display text-lg sm:text-2xl text-amber-100 font-semibold">0</div>
+              <div class="text-[10px] sm:text-xs text-slate-300/75 mt-0.5">Dias</div>
+            </div>
+            <div class="bg-[#040a1c]/85 border border-amber-300/25 rounded-2xl py-2.5 px-1">
+              <div id="cnt-hours" class="font-display text-lg sm:text-2xl text-amber-100 font-semibold">00</div>
+              <div class="text-[10px] sm:text-xs text-slate-300/75 mt-0.5">Horas</div>
+            </div>
+            <div class="bg-[#040a1c]/85 border border-amber-300/25 rounded-2xl py-2.5 px-1">
+              <div id="cnt-minutes" class="font-display text-lg sm:text-2xl text-amber-100 font-semibold">00</div>
+              <div class="text-[10px] sm:text-xs text-slate-300/75 mt-0.5">Min</div>
+            </div>
+            <div class="bg-[#040a1c]/85 border border-amber-300/25 rounded-2xl py-2.5 px-1">
+              <div id="cnt-seconds" class="font-display text-lg sm:text-2xl text-amber-300 font-semibold">00</div>
+              <div class="text-[10px] sm:text-xs text-slate-300/75 mt-0.5">Seg</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Botão para fechar a carta e admirar o céu -->
+        <div class="pt-1 text-center">
+          <button
+            id="btn-close-letter-modal"
+            class="px-6 py-2.5 rounded-full text-xs sm:text-sm text-amber-200/95 border border-amber-300/40 hover:bg-amber-300/10 hover:text-amber-100 transition-colors cursor-pointer"
+          >
+            Ver o céu
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT: CONFIG + CANVAS VAN GOGH 60FPS + CORAÇÃO 6 ESTRELAS       -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * =========================================================================
+     * CONFIGURAÇÃO — EDITE APENAS ESTE BLOCO PARA PERSONALIZAR TUDO
+     * =========================================================================
+     */
+    const CONFIG = {
+      // Nome da aniversariante
+      nome: "Meu Amor",
+
+      // Arquivo MP3 dos Beatles salvo na mesma pasta do index.html
+      // (Ex: Across the Universe, In My Life, Something)
+      // Se o arquivo não existir, toca automaticamente uma melodia suave via Web Audio
+      musicaUrl: "musica.mp3",
+
+      // Data de referência para o cronômetro ao vivo (29 de dezembro de 2024, às 21:30 - horário de Brasília)
+      dataReferencia: "2024-12-29T21:30:00-03:00",
+      labelContador: "Desde 29 de dezembro de 2024, às 21:30",
+
+      // 6 estrelas que formam a constelação de coração no céu (na ordem exata)
+      estrelas: [
+        {
+          titulo: "Seus olhos",
+          texto: "Com toda certeza uma das coisas mais lindas e bonitas que eu já vi na vida"
+        },
+        {
+          titulo: "Suas mensagens",
+          texto: "Faz cada notificação provocar algo diferente no meu coração"
+        },
+        {
+          titulo: "Sua voz",
+          texto: "De todos, sem dúvidas é meu som favorito, que mesmo se passasse anos sem ouvir ainda não esqueceria"
+        },
+        {
+          titulo: "Sua presença",
+          texto: "Mesmo não estando perto de mim, cada mensagem, cada áudio, preenche meu coração como se fosse algo físico"
+        },
+        {
+          titulo: "Seu jeito carinhoso",
+          texto: "Cada 'Eu te amo' e cada 'Amor' que você manda, consegue melhorar meu dia até nos piores momentos."
+        },
+        {
+          titulo: "Sua personalidade",
+          texto: "Seus momentos de drama, suas piad
